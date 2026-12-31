@@ -2,7 +2,7 @@
 
 从零散信息到可部署的交互式行程地图页面。
 
-三阶段流水线：**规划行程 → 大众点评/小红书调研 → 生成地图页面**。
+三阶段流水线：**规划行程 → 搜索前登录检查 → 携程 / 大众点评 / 小红书调研 → 生成地图页面**。
 
 定位：生成出发前的参考坐标，不是假装旅行会逐小时照做的执行脚本。
 
@@ -39,6 +39,12 @@
 | `references/dianping-research.md` | 新增登录墙识别、小红书逐店检索的搜索词写法、标题信号强弱判断、五维提取（人均/必点/缺点/排队/定位）、负面信息保留原则 |
 | `README.md`、`CLAUDE.md` | 同步目录结构、流程步骤和新文件索引 |
 
+### 2026-12 追加
+
+- **搜索前登录检查（必做）**：`SKILL.md` 新增 § 搜索前：登录检查 —— 在携程 / 小红书 / 大众点评 / 12306 搜索前，把各平台登录要求一次性告诉用户并提醒登录，等用户确认后再搜。
+- **住宿优先携程**：新增 `references/ctrip-hotel-research.md`（城市 ID、列表筛选、卡片解析、详情页 2 晚 / 3 晚价与差评核对、小红书交叉验证、写回格式）；`trip-planning.md` 住宿章节加「第 0 步：先查实时房价（携程）」。
+- **Trip.com MCP**：作为可选搜索工具记录在案；官方仓库 2026-12 起暂停 search 能力，`tools/list` 为空时直接走携程网页。
+
 上游原有的三阶段框架、`assets/template.html` 模板、共享记忆机制均未改动。
 
 ## 修正的实际问题
@@ -74,11 +80,12 @@
 3. **一次给 2–3 个方案**（城市线 / 远郊线 / 纯市区），每个写清差异、预算、最早起床时间和推荐住宿，让用户选
 4. 每天排一条**分钟级时间轴**：几点出门、坐哪条线几站、几点到、几点走、花多少钱
 5. 餐厅按当天区域给候选，用大众点评 + 小红书判断口味、排队、踩雷、氛围和近期体验；大众点评登录墙打不开时，自动转小红书逐店检索
-6. 给住宿区域推荐：先拆清预算口径，再给贴地铁的 2–3 个片区和各自缺点
-7. 查实况天气，给分场景的穿衣清单
-8. 生成单文件 HTML 页面：Leaflet 地图（境内可达的高清底图 + 图例 + 常驻名称标签）+ 视觉化时间轴 + 方案切换 + 高德导航 + 小红书链接 + 支付方式标签
-9. 更新共享记忆，只保存下次旅行仍然有用的偏好和输出索引
-10. 推到 GitHub，Vercel 自动部署，手机打开直接用
+6. 住宿优先用**携程**查入住日期的实时房价、房型、取消政策和差评，再拿小红书交叉验证；订房前先提醒用户登录携程 / 小红书 / 大众点评等要用的平台
+7. 给住宿区域推荐：先拆清预算口径，再给贴地铁的 2–3 个片区和各自缺点
+8. 查实况天气，给分场景的穿衣清单
+9. 生成单文件 HTML 页面：Leaflet 地图（境内可达的高清底图 + 图例 + 常驻名称标签）+ 视觉化时间轴 + 方案切换 + 高德导航 + 小红书链接 + 支付方式标签
+10. 更新共享记忆，只保存下次旅行仍然有用的偏好和输出索引
+11. 推到 GitHub，Vercel 自动部署，手机打开直接用
 
 ## 安装
 
@@ -121,9 +128,14 @@ git clone https://github.com/WessonZZ/trip-map-builder-more.git ~/.claude/skills
 
 详见 [`references/trip-planning.md`](references/trip-planning.md)
 
-### Phase 2：大众点评 + 小红书调研
+### 搜索前：登录检查
 
-餐厅优先看大众点评和小红书：大众点评判断口味、排队、踩雷、值不值得；小红书补氛围、近期体验、拍照和软性提醒。
+任何搜索开始之前，先列出本次要用的平台（携程 / 小红书 / 大众点评 / 12306）和登录要求，提醒用户登录并检测登录态；用户确认后再开始。详见 `SKILL.md` § 搜索前：登录检查。
+
+### Phase 2：携程 + 大众点评 + 小红书调研
+
+- **住宿优先携程**：查入住日期的实时房价、¥…起对应房型、2 晚 / 3 晚价差、取消政策和差评，再用小红书交叉验证。详见 [`references/ctrip-hotel-research.md`](references/ctrip-hotel-research.md)。
+- 餐厅优先看大众点评和小红书：大众点评判断口味、排队、踩雷、值不值得；小红书补氛围、近期体验、拍照和软性提醒。
 
 小红书可用 OpenCLI 的 CDPBridge 连接 Chrome，直接访问搜索结果页路由，拦截 `search/notes` API，提取前排笔记。
 
@@ -151,10 +163,12 @@ git clone https://github.com/WessonZZ/trip-map-builder-more.git ~/.claude/skills
 
 | 工具 | 用途 | 安装 |
 |------|------|------|
+| [ego-browser](https://github.com/ego-lite/ego-browser) / 已登录 Chrome | 携程酒店、小红书、大众点评网页检索（带用户登录态） | 本机已装 ego-browser skill；或 OpenCLI + Chrome CDP |
 | [OpenCLI](https://github.com/jackwener/OpenCLI) | 大众点评 adapter + 小红书调研 | `npm install -g @jackwener/opencli` |
 | Chrome / Chromium | 浏览器 + 远程调试 | — |
 | [Leaflet.js](https://leafletjs.com) | 地图渲染 | CDN 引入，无需安装 |
 | [gh CLI](https://cli.github.com) | GitHub 仓库创建（可选） | `brew install gh` |
+| Trip.com MCP（可选） | 酒店 / 机票 / 火车搜索；2026-12 起搜索能力暂停，不可用就走携程网页 | `claude mcp add --transport http trip https://ext-agent-api.trip.com/mcp` |
 
 ## 目录结构
 
@@ -168,6 +182,7 @@ trip-map-builder/
 └── references/
     ├── CLAUDE.md             # references 局部地图
     ├── trip-planning.md      # 行程规划方法论
+    ├── ctrip-hotel-research.md # 携程住宿调研（住宿首选）
     ├── dianping-research.md  # 大众点评调研 + OpenCLI adapter
     └── xhs-research.md       # 小红书调研 + OpenCLI 安装
 ```

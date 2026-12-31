@@ -9,6 +9,7 @@ OpenCLI 已提供大众点评 browser adapter，目标站点是 `www.dianping.co
 ## 环境要求
 
 - Chrome 已登录 `dianping.com`
+- 搜索前先按 `SKILL.md` § 搜索前：登录检查，把大众点评要登录这件事和其他平台一起告诉用户，提醒登录
 - 已安装 OpenCLI Browser Bridge 扩展
 - 优先使用 PC 站；移动站对非移动 UA 限制较多
 

@@ -2,7 +2,11 @@
 
 ## 前提
 
-`agent-reach` 的小红书 MCP 通道不稳定。稳定方案是 OpenCLI + Chrome CDP。
+`agent-reach` 的小红书 MCP 通道不稳定。稳定方案是 OpenCLI + Chrome CDP，或直接用已登录用户的 ego-browser 会话。
+
+- **搜索前先确认登录**：按 `SKILL.md` § 搜索前：登录检查，告诉用户小红书要登录并提醒登录；用户确认后再开始搜。
+- 登录态跟着浏览器 profile 走：优先用用户日常已登录的浏览器（ego-browser / 带 `--remote-debugging-port` 的 Chrome），不要另起一个全新 `user-data-dir` 的空 profile（会变成未登录）。
+- 风控：短时间密集搜索（约 30 次）会弹「安全验证」验证码。控制节奏（每次间隔几秒、逐条搜），一旦出现验证码就停下，改用 Bing `site:xiaohongshu.com` 索引摘要补充，并在结果里注明来源。
 
 ## OpenCLI 安装
 

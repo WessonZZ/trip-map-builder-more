@@ -2,15 +2,17 @@
 name: trip-map-builder
 description: >
   End-to-end trip planning: gather user constraints, build a reference
-  itinerary, research locations and dining signals via 大众点评 + 小红书, then
-  generate an interactive mobile-first map page (Leaflet + timeline) and
-  optionally deploy to Vercel. Use when user asks to plan a trip, create an
-  itinerary, research restaurants on 大众点评/小红书, build a trip map page, or
-  says "行程规划", "行程地图", "多方案", "住宿推荐", "穿衣建议", "trip map", "plan my
-  trip", "做个行程". Covers the full pipeline from scattered inputs (screenshots,
-  wishlists) to a deployable reference map with a minute-level timeline, plan
-  switcher, legend, labeled markers, navigation links, 小红书 links, lodging
-  options, weather-driven packing list, payment info, and reservation buttons.
+  itinerary, check platform logins up front, research lodging on 携程 (Ctrip),
+  dining signals via 大众点评 + 小红书, then generate an interactive
+  mobile-first map page (Leaflet + timeline) and optionally deploy to Vercel.
+  Use when user asks to plan a trip, create an itinerary, search hotels or
+  homestays on 携程/携程酒店, research restaurants on 大众点评/小红书, build a
+  trip map page, or says "行程规划", "行程地图", "多方案", "住宿推荐", "订酒店",
+  "住哪里", "穿衣建议", "trip map", "plan my trip", "做个行程". Covers the full
+  pipeline from scattered inputs (screenshots, wishlists) to a deployable
+  reference map with a minute-level timeline, plan switcher, legend, labeled
+  markers, navigation links, 小红书 links, lodging options, weather-driven
+  packing list, payment info, and reservation buttons.
 ---
 
 # Trip Map Builder
@@ -76,7 +78,7 @@ Core sequence:
 4. **Arrange by area** — one main area per day, first day light, last day close to airport
 5. **Write a minute-level timeline** — every stop needs 几点出门 / 坐哪条线几站 / 几点到 / 几点走
 6. **Fill in meals** — daily-area candidates first, 大众点评 + 小红书 signals second, fame last.
-7. **Recommend lodging** — 2–3 areas with metro distance, price band, and the budget math
+7. **Recommend lodging** — 2–3 areas with metro distance, price band, and the budget math; 实时房价 / 房型 / 点评优先用**携程**查（见 `references/ctrip-hotel-research.md`；搜索前先做 § 搜索前：登录检查）
 8. **Add weather & clothing** — real current reading + forecast, then a packing list
 9. **Offer 2–3 plan variants** — see § 多方案 below
 10. **Add tickets & transport** — only critical ones (museum tickets, airport transfer)
@@ -163,15 +165,48 @@ curl -s "https://api.open-meteo.com/v1/forecast?..."   # 长预报（境内可�
 
 实现细节（含可复制的瓦片 URL、转换函数、图例和避让代码）见 `references/map-quality.md`。
 
-## Phase 2: Research via 大众点评 + 小红书
+## 搜索前：登录检查（必做）
 
-Read `references/dianping-research.md` for the 大众点评 OpenCLI workflow.
-Read `references/xhs-research.md` for the 小红书 OpenCLI + CDP workflow.
+**任何联网搜索开始之前**（携程查房价、小红书查口碑、大众点评查评分、12306 查车次），先把本次要用到的所有平台的登录要求**一次性**告诉用户并提醒登录。不要搜到一半才说「被登录墙挡住了」。
+
+只列本次真正会用到的平台（城市内步行 + 打车就不用列 12306）。
+
+| 平台 | 用来查 | 登录要求 |
+|---|---|---|
+| 携程 `hotels.ctrip.com` | 酒店 / 民宿实时房价、房型、点评（**住宿首选**） | 需要登录；登录后才有完整筛选、会员价、点评 |
+| 小红书 `xiaohongshu.com` | 餐厅 / 住宿口碑、避雷、近期体验 | 需要登录；未登录几乎看不到内容 |
+| 大众点评 `dianping.com` | 餐厅评分、排队、踩雷 | 网页端 / m 站强制登录；拿不到就转小红书逐店 |
+| 12306 | 火车车次、余票 | 查余票 / 购票要登录；只看时刻表可不登录 |
+| 高德地图 | 路线、地理编码 | 网页版一般不用登录 |
+
+发一条消息给用户，格式照抄：
+
+> 搜索前先确认登录（都只在你自己的浏览器里登录，我只用已登录的会话查公开信息）：
+> - **携程**：查酒店 / 民宿实时价 → 请确认已登录 ctrip.com
+> - **小红书**：查餐厅 / 住宿真实评论 → 请确认已登录 xiaohongshu.com
+> - **大众点评**：查餐厅评分 → 请确认已登录 dianping.com
+>
+> 已登录的不用管；没登录的请现在登录，好了回我一句「登录好了」我再开始搜。
+
+- **检测登录态**：用已登录的浏览器会话（ego-browser / CDP）打开平台首页，看右上角是账号 /「我的订单」还是「登录 / 注册」，或看有没有弹登录框；把结果写进上面的清单（例如「携程：已登录」「小红书：未登录」）。
+- 用户确认后再搜。用户说「先搜」或明确不登录：只用免登录能拿到的信息，并在结果里注明哪个平台没登录、哪项没核实。
+- 登录失败 / 触发验证码：如实告诉用户，不要反复重试到把账号风控。
+
+## Phase 2: Research via 携程 + 大众点评 + 小红书
+
+- **住宿（酒店 / 民宿）优先携程**：`references/ctrip-hotel-research.md`。查指定入住日期的真实房价、起价房型、取消政策、点评差评；再拿小红书交叉验证。Trip.com MCP 如果可用也可查（酒店 / 机票 / 火车），不可用就直接走携程网页。
+- **餐厅**：`references/dianping-research.md`（大众点评为主，小红书补氛围和近期体验）。
+- **小红书**：`references/xhs-research.md`。
 
 For restaurants, use 大众点评 as the main Chinese dining signal for taste,
 queue risk, value, and obvious traps. Use 小红书 to supplement atmosphere,
 recent experience, photo-worthiness, and soft warnings. Do not bend a whole
 day around a famous restaurant unless it is already on the route.
+
+For lodging, search **携程 first** for the actual check-in dates: list prices
+(看清「¥…起」对应房型), detail-page room rates, cancellation policy, and
+negative review themes. A hotel is not "recommended" until its date-specific
+Ctrip price and room type are verified. Cross-check the shortlist on 小红书.
 
 ### 大众点评拿不到时：转小红书逐店检索
 
@@ -249,14 +284,17 @@ gh repo create REPO --public --source=. --push
 
 | Tool | Purpose | Install |
 |------|---------|---------|
+| [ego-browser](https://github.com/ego-lite/ego-browser) / 已登录 Chrome | 携程酒店、小红书、大众点评网页检索（带用户登录态） | 本机已装 ego-browser skill；或 OpenCLI + Chrome CDP |
 | [OpenCLI](https://github.com/jackwener/OpenCLI) | 大众点评 adapter + 小红书调研 | `npm install -g @jackwener/opencli` |
 | Chrome/Chromium | 浏览器 + 远程调试 | 已有 |
 | [Leaflet.js](https://leafletjs.com) | 地图渲染（CDN 引入，无需安装） | template.html 内置 |
 | [gh CLI](https://cli.github.com) | GitHub 仓库创建（可选） | `brew install gh` |
+| Trip.com MCP（可选） | 酒店 / 机票 / 火车搜索；2026-12 起搜索能力暂停，不可用就直接走携程网页 | `claude mcp add --transport http trip https://ext-agent-api.trip.com/mcp` |
 
 ## Resources
 
 - `references/trip-planning.md` — itinerary methodology: 多方案设计、分钟级时间轴、住宿推荐、天气与穿衣、选点原则、常见坑
+- `references/ctrip-hotel-research.md` — **住宿首选**：携程网页端城市 ID、列表筛选、卡片解析、详情页核对（2 晚 / 3 晚价、房型、差评）、与小红书交叉验证、写回格式
 - `references/map-quality.md` — 底图选型（境内可达 + Retina）、GCJ-02 坐标转换、图例、常驻标签与避让、视觉化时间轴
 - `references/dianping-research.md` — 大众点评 workflow，以及登录墙下转小红书逐店检索的替代路径
 - `references/xhs-research.md` — OpenCLI installation, Chrome CDP setup, 小红书 search workflow, API details, filtering criteria
